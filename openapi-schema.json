@@ -1,0 +1,123 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Arena Leaderboard API",
+    "version": "1.0.0",
+    "description": "Live scraper for arena.ai (formerly lmarena.ai / lmsys.org) chatbot leaderboard. Returns current rankings of LLMs based on the LMArena Elo system."
+  },
+  "servers": [
+    { "url": "https://serverless.on-demand.io/apps/arena-leaderboard" }
+  ],
+  "paths": {
+    "/arena/top": {
+      "get": {
+        "operationId": "getTopModels",
+        "summary": "Get top N models from Arena leaderboard",
+        "description": "Returns the top N text/chat models from the LMArena leaderboard, ranked by Elo. Default 8.",
+        "parameters": [
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 8 }, "description": "Max results (default 8)" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Top models",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LeaderboardResponse" } } }
+          }
+        }
+      }
+    },
+    "/arena/leaderboard": {
+      "get": {
+        "operationId": "getFullLeaderboard",
+        "summary": "Get full Arena chat leaderboard",
+        "parameters": [
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 20 }, "description": "Max results" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Full chat leaderboard",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LeaderboardResponse" } } }
+          }
+        }
+      }
+    },
+    "/arena/modality/{type}": {
+      "get": {
+        "operationId": "getModalityLeaderboard",
+        "summary": "Get leaderboard for a specific modality",
+        "description": "Returns rankings for a specific modality: chat, webdev, image, video, search, etc.",
+        "parameters": [
+          { "name": "type", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Modality name (chat, webdev, image, video, search)" },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 20 }, "description": "Max results" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Modality leaderboard",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LeaderboardResponse" } } }
+          }
+        }
+      }
+    },
+    "/arena/modalities": {
+      "get": {
+        "operationId": "listModalities",
+        "summary": "List all available leaderboard modalities",
+        "responses": {
+          "200": {
+            "description": "Available modalities",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": { "type": "boolean" },
+                    "modalities": { "type": "array", "items": { "type": "object" } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/arena/health": {
+      "get": {
+        "operationId": "healthCheck",
+        "summary": "Health check",
+        "responses": {
+          "200": {
+            "description": "Service healthy",
+            "content": { "application/json": { "schema": { "type": "object" } } }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "LeaderboardResponse": {
+        "type": "object",
+        "properties": {
+          "ok": { "type": "boolean" },
+          "fetched_at": { "type": "string", "format": "date-time" },
+          "source": { "type": "string" },
+          "count": { "type": "integer" },
+          "data": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Model" }
+          }
+        }
+      },
+      "Model": {
+        "type": "object",
+        "properties": {
+          "rank": { "type": "integer", "description": "Current Arena rank" },
+          "name": { "type": "string", "description": "Model public name" },
+          "organization": { "type": "string", "description": "Model creator org" },
+          "provider": { "type": "string" },
+          "capabilities": { "type": "object" },
+          "input": { "type": "object" }
+        }
+      }
+    }
+  }
+}

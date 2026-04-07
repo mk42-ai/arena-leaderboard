@@ -1,0 +1,12 @@
+{
+  "name": "arena-leaderboard",
+  "version": "1.0.0",
+  "description": "Live LMArena.ai chatbot leaderboard scraper for On-Demand.io",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.22.1"
+  }
+}
