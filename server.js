@@ -57,43 +57,59 @@ async function fetchLeaderboard() {
 
   if (!modelsArr) throw new Error('Could not extract models from arena.ai HTML');
 
-  // Filter to text/chat models with valid chat ranks
-  const chatModels = [];
-  const seen = new Set();
+  // Strategy: collect all TEXT-OUTPUT models (filter out image/video/audio outputs)
+  // Sort by overall arena rank, then renumber 1-N for clean display.
+  // This ensures we always get the actual top models on arena.ai regardless of how
+  // they're tagged in the rankByModality field (which is incomplete in the SSR data).
   const MAX_RANK = 9007199254740990;
+  const collected = [];
+  const seen = new Set();
 
   for (const m of modelsArr) {
-    const rbm = m.rankByModality || {};
-    const chatRank = rbm.chat;
-    if (!chatRank || chatRank >= MAX_RANK) continue;
-
     const outputs = (m.capabilities || {}).outputCapabilities || {};
+    // Skip pure media models
     if (outputs.image || outputs.video || outputs.audio) continue;
+    // Must produce text output
+    if (!outputs.text) continue;
 
-    // Dedupe by publicName (keep first occurrence which is the official version)
+    const overallRank = m.rank;
+    if (!overallRank || overallRank >= MAX_RANK) continue;
+
     const key = m.publicName || m.name;
     if (seen.has(key)) continue;
     seen.add(key);
 
-    chatModels.push({
-      rank: chatRank,
+    const rbm = m.rankByModality || {};
+    collected.push({
+      overallRank,
+      chatRank: rbm.chat || null,
+      webdevRank: rbm.webdev || null,
+      searchRank: rbm.search || null,
       name: m.publicName || m.displayName || m.name,
       organization: m.organization || null,
       provider: m.provider || null,
-      capabilities: {
-        text: outputs.text || false,
-        web: outputs.web || false,
-      },
-      input: {
-        text: ((m.capabilities || {}).inputCapabilities || {}).text || false,
-        image: ((m.capabilities || {}).inputCapabilities || {}).image || false,
-        file: ((m.capabilities || {}).inputCapabilities || {}).file || false,
-      },
-      rankByModality: rbm,
+      hasWebSearch: !!outputs.web,
+      hasFileInput: !!((m.capabilities || {}).inputCapabilities || {}).file,
+      hasImageInput: !!((m.capabilities || {}).inputCapabilities || {}).image,
     });
   }
 
-  chatModels.sort((a, b) => a.rank - b.rank);
+  // Sort by overall arena rank (true rank from arena.ai)
+  collected.sort((a, b) => a.overallRank - b.overallRank);
+
+  // Renumber 1-N for clean display
+  const chatModels = collected.map((m, i) => ({
+    rank: i + 1,
+    arenaRank: m.overallRank,
+    name: m.name,
+    organization: m.organization,
+    provider: m.provider,
+    capabilities: { text: true, web: m.hasWebSearch },
+    input: { text: true, image: m.hasImageInput, file: m.hasFileInput },
+    chatRank: m.chatRank,
+    webdevRank: m.webdevRank,
+    searchRank: m.searchRank,
+  }));
 
   // Also get rankings for other modalities (image, webdev, etc.)
   const byModality = {};
@@ -223,6 +239,11 @@ app.get('/arena/health', (req, res) => {
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`Arena Leaderboard Scraper running on port ${PORT}`);
-});
+// Only start server when run directly (not when imported by Vercel)
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`Arena Leaderboard Scraper running on port ${PORT}`);
+  });
+}
+
+module.exports = app;
